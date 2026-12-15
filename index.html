@@ -62,6 +62,17 @@ li{display:flex;align-items:center;gap:10px;background:var(--card);border:1px so
 .name{font-weight:700;font-size:18px;overflow-wrap:anywhere}
 .qty{flex:none;font-weight:700;font-size:14px;background:#ffe3dc;color:#a92b1b;border-radius:99px;padding:3px 10px;white-space:nowrap}
 .del{flex:none;width:44px;height:44px;border-radius:12px;color:var(--soft);font-size:22px}
+.mv{flex:none;font-size:13px;font-weight:700;color:var(--soft);border:1px solid var(--line);border-radius:99px;padding:0 10px;min-height:36px}
+#chips{display:flex;gap:8px;overflow-x:auto;padding:2px 0 8px;margin:0 -16px;padding-inline:16px;scrollbar-width:none}
+#chips button{flex:none;min-height:40px;padding:0 14px;border-radius:99px;border:1.5px solid var(--line);background:var(--card);font-weight:700;font-size:15px;white-space:nowrap}
+#chips button[aria-pressed=true]{background:var(--green);border-color:var(--green);color:#fff}
+#chips b{font-weight:600;opacity:.7;margin-inline-start:4px}
+.sec{list-style:none;display:flex;align-items:center;gap:8px;font:600 15px Fredoka,sans-serif;color:var(--soft);margin:10px 2px 0;border:0;background:none;padding:0}
+.sec i{width:10px;height:10px;border-radius:50%;flex:none}
+#cats{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;margin-bottom:10px}
+#cats button{min-height:48px;border-radius:12px;background:var(--done);font-weight:700;font-size:15px;display:flex;align-items:center;gap:8px;padding:0 10px;text-align:start}
+#cats button i{width:10px;height:10px;border-radius:50%;flex:none}
+#cats button[aria-pressed=true]{outline:2.5px solid var(--green)}
 li.done{background:var(--done)}
 li.done .name{text-decoration:line-through;color:var(--soft);font-weight:600}
 li.done .qty{background:transparent;color:var(--soft)}
@@ -83,6 +94,7 @@ details li{border:0;border-top:1px solid var(--line);border-radius:0;background:
 .hdel{display:block;margin:6px 12px 12px auto;color:var(--tomato);font-weight:700;min-height:44px;padding:0 12px;border-radius:12px;border:1.5px solid currentColor}
 </style>
 <main>
+  <div id="chips" role="toolbar" aria-label="Secciones"></div>
   <h2>Por comprar <small id="n1"></small></h2>
   <ul id="todo"></ul>
   <div id="doneWrap" hidden>
@@ -97,8 +109,9 @@ details li{border:0;border-top:1px solid var(--line);border-radius:0;background:
 <div id="bar"><button id="finish" hidden>Terminar compra</button></div>
 
 <style>
-#dlg,#dlg2{position:fixed;inset:0;background:rgba(0,0,0,.45);display:grid;place-items:center;padding:16px;z-index:9}
-#dlg[hidden],#dlg2[hidden]{display:none}
+#dlg,#dlg2,#dlg3{position:fixed;inset:0;background:rgba(0,0,0,.45);display:grid;place-items:center;padding:16px;z-index:9}
+#dlg[hidden],#dlg2[hidden],#dlg3[hidden]{display:none}
+#dlg3 .panel{max-height:90vh;overflow:auto}
 .panel{background:var(--card);border-radius:20px;padding:22px;max-width:380px;width:100%}
 .panel h3{font:600 22px/1.2 Fredoka,sans-serif;margin:0 0 8px}
 .panel p{margin:0 0 18px;color:var(--soft)}
@@ -130,6 +143,14 @@ details li{border:0;border-top:1px solid var(--line);border-radius:0;background:
       <button id="ok2" style="background:var(--tomato);color:#fff">Sí, borrarla</button>
       <button id="no2" style="color:var(--soft)">Cancelar</button>
     </div>
+  </div>
+</div>
+<div id="dlg3" hidden>
+  <div class="panel" role="dialog" aria-modal="true" aria-labelledby="dt3">
+    <h3 id="dt3">¿En qué sección va?</h3>
+    <p id="dp3"></p>
+    <div id="cats"></div>
+    <div class="row"><button id="no3" style="color:var(--soft)">Cancelar</button></div>
   </div>
 </div>
 <div id="toast" hidden><span id="tmsg"></span><button id="undo">Deshacer</button></div>
@@ -178,10 +199,45 @@ function save(){try{localStorage.setItem(KEY,JSON.stringify(items));localStorage
 function put(){save()}
 function drop(){save()}
 
-function li(it){return `<li class="${it.done?'done':''}"><button class="tick" data-id="${esc(it.id)}" aria-pressed="${!!it.done}"><span class="box">${it.done?'✓':''}</span><span class="name">${esc(it.name)}</span>${it.qty?`<span class="qty">${esc(it.qty)}</span>`:''}</button><button class="del" data-del="${esc(it.id)}" aria-label="Quitar ${esc(it.name)}">×</button></li>`}
+
+const CATS=[
+ ['fruta','Frutería y verdura','#2e9d4f','fruta* verdura* patata tomate cebolla cebolleta ajo lechuga pimiento zanahoria pepino calabac* berenjena judia* verde* espinaca* acelga* brocoli coliflor col repollo puerro apio champi* seta* aguacate limon naranja mandarina manzana pera platano uva fresa freson melon sandia piña kiwi melocoton nectarina cereza ciruela mango perejil cilantro hierbabuena boniato calabaza alcachofa rabano nispero higo granada chirimoya papaya arandano* frambuesa* rucula canonigo* ensalada* lima jengibre'],
+ ['pan','Panadería','#c98a2c','pan barra* baguette* bollo* bolleria magdalena* croissant* cruasan* pico* regaña* bizcocho* ensaimada* mollete* tostada* pan_de_molde'],
+ ['carne','Carnicería','#c0392b','carne* pollo* pechuga* muslo* contramuslo* ternera* cerdo filete* chuleta* lomo solomillo* costilla* hamburguesa* salchicha* picada* cordero* conejo* pavo secreto* presa* pluma* panceta* morcilla* albondiga* entrecot* codillo* higado* alita* carrillada* aguja* churrasco*'],
+ ['charcu','Charcutería y quesos','#b5651d','jamon* chorizo* salchichon* fuet* mortadela* queso* embutido* fiambre* bacon beicon pate sobrasada* lonchas* lomo_embuchado pavo_en_lonchas'],
+ ['pescado','Pescadería','#2b7bb9','pescado* merluza* bacalao* salmon* boqueron* sardina* dorada* lubina* gamba* langostino* mejillon* almeja* calamar* pulpo* sepia* rape* emperador* pez_espada rosada* caballa* chopito* chanquete* jurel* marisco* cigala* choco* salmonete* acedia* rodaballo* lenguado* atun_fresco'],
+ ['lacteo','Lácteos y huevos','#8e7cc3','leche* huevo* yogur* mantequilla* nata* natilla* flan* kefir batido* cuajada* margarina*'],
+ ['despensa','Despensa','#a0522d','arroz* pasta* macarron* espagueti* fideo* lenteja* garbanzo* alubia* habichuela* harina* azucar* sal aceite* vinagre* atun conserva* tomate_frito tomate_triturado galleta* cereal* cafe* colacao cola_cao cacao* infusion* te manzanilla* chocolate* mermelada* miel legumbre* caldo* especia* pimienta oregano mayonesa* ketchup mostaza* aceituna* frutos_secos almendra* nuez nueces pipa* patatas_fritas lata* sardinillas tomate_en_lata pan_rallado levadura* maiz'],
+ ['bebida','Bebidas','#d4a017','agua* refresco* coca_cola cocacola fanta* cerveza* vino* zumo* gaseosa* tonica* aquarius nestea cava sidra* licor* ron whisky* leche_de_avena'],
+ ['congelado','Congelados','#5dade2','congelad* helado* pizza* croqueta* san_jacinto* varita* hielo*'],
+ ['limpieza','Limpieza y hogar','#16a085','lejia* detergente* suavizante* friegasuelo* lavavajilla* fairy estropajo* bayeta* papel_higienico papel_de_cocina rollo* servilleta* bolsa*_de_basura basura limpiacristal* amoniaco ambientador* insecticida* pila* bombilla* film papel_de_aluminio aluminio limpiador* fregona* escoba* cubo* guante*'],
+ ['higiene','Higiene y cuidado','#e07aa8','champu* gel jabon* pasta_de_dientes dentifrico* cepillo* desodorante* compresa* tampon* pañal* toallita* colonia* crema* maquinilla* cuchilla* espuma_de_afeitar algodon* bastoncillo* laca* acondicionador* tinte* medicina* farmacia ibuprofeno paracetamol tirita*'],
+ ['otros','Otros','#95a5a6','']
+];
+const CAT=Object.fromEntries(CATS.map(c=>[c[0],c]));
+const norm=t=>String(t).toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g,'').replace(/ñ/g,'n');
+const RULES=[];
+CATS.forEach(([id,,,ws])=>ws.split(/\s+/).filter(Boolean).forEach(w=>{
+  const parts=norm(w).split('_');
+  const re=parts.map(p=>p.endsWith('*')?p.slice(0,-1).replace(/[^a-z]/g,'')+'[a-z]*':p.replace(/[^a-z]/g,'')+'(?:s|es)?').join('\\s+(?:de\\s+|del\\s+|en\\s+)?');
+  RULES.push({id,len:parts.length*100+w.length,re:new RegExp('(?:^|\\s)'+re+'(?=\\s|$)')});
+}));
+RULES.sort((a,b)=>b.len-a.len);
+const LKEY='lista-compra-secciones-v1';
+let learned={};try{learned=JSON.parse(localStorage.getItem(LKEY))||{}}catch(e){}
+function classify(name){const n=norm(name).replace(/[^a-z0-9\s]/g,' ').replace(/\s+/g,' ').trim();if(learned[n])return learned[n];const r=RULES.find(r=>r.re.test(n));return r?r.id:'otros'}
+let filter='todo';try{filter=localStorage.getItem('lista-compra-filtro')||'todo'}catch(e){}
+let moveIt=null;
+function li(it){return `<li class="${it.done?'done':''}"><button class="tick" data-id="${esc(it.id)}" aria-pressed="${!!it.done}"><span class="box">${it.done?'✓':''}</span><span class="name">${esc(it.name)}</span>${it.qty?`<span class="qty">${esc(it.qty)}</span>`:''}</button><button class="mv" data-mv="${esc(it.id)}" aria-label="Cambiar de sección ${esc(it.name)}">Mover</button><button class="del" data-del="${esc(it.id)}" aria-label="Quitar ${esc(it.name)}">×</button></li>`}
 function render(){
-  const t=items.filter(i=>!i.done).sort((a,b)=>a.ts-b.ts),d=items.filter(i=>i.done).sort((a,b)=>(b.dt||0)-(a.dt||0));
-  $('todo').innerHTML=t.length?t.map(li).join(''):`<li class="empty" style="border:0;background:none;display:block">${d.length?'¡Todo en el carro!':'No hay nada apuntado todavía.'}</li>`;
+  items.forEach(i=>{if(!i.cat||!CAT[i.cat])i.cat=classify(i.name)});
+  const pend=items.filter(i=>!i.done);
+  const counts={};pend.forEach(i=>counts[i.cat]=(counts[i.cat]||0)+1);
+  if(filter!=='todo'&&!items.some(i=>i.cat===filter))filter='todo';
+  $('chips').innerHTML=items.length?[`<button data-f="todo" aria-pressed="${filter==='todo'}">Todo<b>${pend.length}</b></button>`].concat(CATS.filter(c=>items.some(i=>i.cat===c[0])).map(c=>`<button data-f="${c[0]}" aria-pressed="${filter===c[0]}">${esc(c[1])}<b>${counts[c[0]]||0}</b></button>`)).join(''):'';
+  const vis=i=>filter==='todo'||i.cat===filter;
+  const t=pend.filter(vis).sort((a,b)=>a.ts-b.ts),d=items.filter(i=>i.done&&vis(i)).sort((a,b)=>(b.dt||0)-(a.dt||0));
+  $('todo').innerHTML=t.length?CATS.filter(c=>t.some(i=>i.cat===c[0])).map(c=>`<li class="sec"><i style="background:${c[2]}"></i>${esc(c[1])}</li>`+t.filter(i=>i.cat===c[0]).map(li).join('')).join(''):`<li class="empty" style="border:0;background:none;display:block">${d.length?'¡Todo en el carro!':filter==='todo'?'No hay nada apuntado todavía.':'Nada pendiente en esta sección.'}</li>`;
   $('done').innerHTML=d.map(li).join('');
   $('doneWrap').hidden=!d.length;
   $('n1').textContent=t.length?t.length+' '+(t.length==1?'producto':'productos'):'';
@@ -198,7 +254,7 @@ function when(t){const d=new Date(t);const s=d.toLocaleDateString('es-ES',{weekd
 function addText(text){
   const got=parse(text);if(!got.length)return 0;
   let ts=Date.now();
-  got.forEach(g=>{const it={id:'i'+ts.toString(36)+Math.random().toString(36).slice(2,6),name:g.name,qty:g.qty,done:false,ts:ts++};items.push(it);put(it)});
+  got.forEach(g=>{const it={id:'i'+ts.toString(36)+Math.random().toString(36).slice(2,6),name:g.name,qty:g.qty,cat:classify(g.name),done:false,ts:ts++};items.push(it);put(it)});
   render();return got.length;
 }
 
@@ -211,6 +267,11 @@ document.addEventListener('click',e=>{
   if(x){const it=items.find(i=>i.id===x.dataset.del);if(it)ask('¿Quitar este producto?',it.name+(it.qty?' · '+it.qty:''),'Sí, quitarlo',()=>{items=items.filter(i=>i!==it);drop(it);render();toast(`«${it.name}» quitado`,[it])})}
 });
 let undoHist=null;
+$('chips').addEventListener('click',e=>{const b=e.target.closest('[data-f]');if(!b)return;filter=b.dataset.f;try{localStorage.setItem('lista-compra-filtro',filter)}catch(x){}render()});
+document.addEventListener('click',e=>{const m=e.target.closest('[data-mv]');if(!m)return;moveIt=items.find(i=>i.id===m.dataset.mv);if(!moveIt)return;$('dp3').textContent=moveIt.name+(moveIt.qty?' · '+moveIt.qty:'');$('cats').innerHTML=CATS.map(c=>`<button data-c="${c[0]}" aria-pressed="${moveIt.cat===c[0]}"><i style="background:${c[2]}"></i>${esc(c[1])}</button>`).join('');$('dlg3').hidden=false});
+$('cats').addEventListener('click',e=>{const b=e.target.closest('[data-c]');if(!b||!moveIt)return;moveIt.cat=b.dataset.c;const n=norm(moveIt.name).replace(/[^a-z0-9\s]/g,' ').replace(/\s+/g,' ').trim();learned[n]=moveIt.cat;try{localStorage.setItem(LKEY,JSON.stringify(learned))}catch(x){}save();render();$('dlg3').hidden=true;toast(`«${moveIt.name}» va a ${CAT[moveIt.cat][1]}`,null);moveIt=null});
+$('no3').addEventListener('click',()=>$('dlg3').hidden=true);
+$('dlg3').addEventListener('click',e=>{if(e.target.id==='dlg3')$('dlg3').hidden=true});
 $('undo').addEventListener('click',()=>{if(undoHist){hist.push(undoHist);undoHist=null;save();render()}if(undoBuf){undoBuf.forEach(it=>{items.push(it);put(it)});render()}$('toast').hidden=true;undoBuf=null});
 
 $('finish').addEventListener('click',()=>{
@@ -223,7 +284,7 @@ $('dlg').addEventListener('click',e=>{if(e.target.id==='dlg')$('dlg').hidden=tru
 function clear(list){items=items.filter(i=>!list.includes(i));list.forEach(drop);render();$('dlg').hidden=true;toast(list.length+' '+(list.length==1?'producto borrado':'productos borrados'),list)}
 $('ok').addEventListener('click',()=>{
   const b=items.filter(i=>i.done);if(!b.length)return;
-  const p={id:'p'+Date.now().toString(36),at:Date.now(),items:b.map(i=>({name:i.name,qty:i.qty}))};
+  const p={id:'p'+Date.now().toString(36),at:Date.now(),items:b.map(i=>({name:i.name,qty:i.qty,cat:i.cat}))};
   hist.push(p);items=items.filter(i=>!i.done);save();render();$('dlg').hidden=true;
   toast('Compra guardada: '+when(p.at),null);
 });
