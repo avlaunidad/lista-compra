@@ -141,7 +141,8 @@ const KEY='lista-compra-v1';
 let items=[];try{items=JSON.parse(localStorage.getItem(KEY))||[]}catch(e){}
 const HKEY='lista-compra-historial-v1';
 let hist=[];try{hist=JSON.parse(localStorage.getItem(HKEY))||[]}catch(e){}
-let delId=null;
+let delId=null,confirmFn=null;
+function ask(title,text,btn,fn){$('dt2').textContent=title;$('dp2').textContent=text;$('ok2').textContent=btn;confirmFn=fn;$('dlg2').hidden=false}
 let undoBuf=null,tTimer=0,dict=null,listening=false;
 
 const NUM={un:1,uno:1,una:1,medio:.5,media:.5,dos:2,tres:3,cuatro:4,cinco:5,seis:6,siete:7,ocho:8,nueve:9,diez:10,once:11,doce:12,quince:15,veinte:20,'cuarto':.25};
@@ -207,7 +208,7 @@ $('f').addEventListener('submit',e=>{e.preventDefault();const v=$('txt').value;i
 document.addEventListener('click',e=>{
   const t=e.target.closest('[data-id]'),x=e.target.closest('[data-del]');
   if(t){const it=items.find(i=>i.id===t.dataset.id);if(it){it.done=!it.done;it.dt=Date.now();put(it);render()}}
-  if(x){const it=items.find(i=>i.id===x.dataset.del);if(it){items=items.filter(i=>i!==it);drop(it);render();toast(`«${it.name}» quitado`,[it])}}
+  if(x){const it=items.find(i=>i.id===x.dataset.del);if(it)ask('¿Quitar este producto?',it.name+(it.qty?' · '+it.qty:''),'Sí, quitarlo',()=>{items=items.filter(i=>i!==it);drop(it);render();toast(`«${it.name}» quitado`,[it])})}
 });
 let undoHist=null;
 $('undo').addEventListener('click',()=>{if(undoHist){hist.push(undoHist);undoHist=null;save();render()}if(undoBuf){undoBuf.forEach(it=>{items.push(it);put(it)});render()}$('toast').hidden=true;undoBuf=null});
@@ -226,10 +227,10 @@ $('ok').addEventListener('click',()=>{
   hist.push(p);items=items.filter(i=>!i.done);save();render();$('dlg').hidden=true;
   toast('Compra guardada: '+when(p.at),null);
 });
-document.addEventListener('click',e=>{const x=e.target.closest('[data-hdel]');if(!x)return;const p=hist.find(h=>h.id===x.dataset.hdel);if(!p)return;delId=p.id;$('dp2').textContent=`${when(p.at)} · ${p.items.length} ${p.items.length==1?'producto':'productos'}`;$('dlg2').hidden=false});
+document.addEventListener('click',e=>{const x=e.target.closest('[data-hdel]');if(!x)return;const p=hist.find(h=>h.id===x.dataset.hdel);if(!p)return;ask('¿Borrar esta compra?',`${when(p.at)} · ${p.items.length} ${p.items.length==1?'producto':'productos'}`,'Sí, borrarla',()=>{hist=hist.filter(h=>h!==p);save();render();undoHist=p;toast('Compra borrada',null);$('undo').hidden=false})});
 $('no2').addEventListener('click',()=>$('dlg2').hidden=true);
 $('dlg2').addEventListener('click',e=>{if(e.target.id==='dlg2')$('dlg2').hidden=true});
-$('ok2').addEventListener('click',()=>{const p=hist.find(h=>h.id===delId);$('dlg2').hidden=true;if(!p)return;hist=hist.filter(h=>h!==p);save();render();undoHist=p;toast('Compra borrada',null);$('undo').hidden=false});
+$('ok2').addEventListener('click',()=>{$('dlg2').hidden=true;const f=confirmFn;confirmFn=null;if(f)f()});
 $('all').addEventListener('click',()=>clear(items.slice()));
 
 const baseHint=$('hint').textContent;
