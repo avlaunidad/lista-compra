@@ -211,7 +211,7 @@ $('undo').addEventListener('click',()=>{if(undoHist){hist.push(undoHist);undoHis
 
 $('finish').addEventListener('click',()=>{
   const d=items.filter(i=>i.done).length,t=items.length-d;
-  $('dp').textContent=d?`Se guardarán ${d} ${d==1?'producto comprado':'productos comprados'} en «Compras anteriores» con la fecha y la hora de hoy.${t?` Los ${t} sin comprar se quedan en la lista.`:''}`:'Todavía no has marcado nada como comprado.';
+  $('dp').textContent=d?`Se guardarán ${d} ${d==1?'producto comprado':'productos comprados'} en «Compras anteriores» con la fecha y la hora de hoy.${t==1?' El producto sin comprar se queda en la lista.':t?` Los ${t} sin comprar se quedan en la lista.`:''}`:'Todavía no has marcado nada como comprado.';
   $('ok').hidden=!d;$('dlg').hidden=false;
 });
 $('no').addEventListener('click',()=>$('dlg').hidden=true);
