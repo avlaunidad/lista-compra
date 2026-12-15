@@ -247,16 +247,21 @@ $('mic').addEventListener('click',()=>{
 render();
 
 const SR=window.SpeechRecognition||window.webkitSpeechRecognition;
-let rec=null;
-if(SR){
-  let want=false,total=0;
-  rec=new SR();rec.lang='es-ES';rec.interimResults=true;rec.continuous=false;
-  rec.onresult=e=>{let fin='',part='';for(let i=e.resultIndex;i<e.results.length;i++){const r=e.results[i];if(r.isFinal)fin+=r[0].transcript;else part+=r[0].transcript}
+let rec=null,want=false,total=0,fails=0;
+function newRec(){
+  const r=new SR();r.lang='es-ES';r.interimResults=true;r.continuous=false;r.maxAlternatives=1;
+  r.onresult=e=>{let fin='',part='';for(let i=e.resultIndex;i<e.results.length;i++){const x=e.results[i];if(x.isFinal)fin+=x[0].transcript;else part+=x[0].transcript}
+    fails=0;
     if(part)$('hint').textContent='«'+part+'»';
     if(fin){const n=addText(fin);total+=n;$('hint').textContent=n?`Llevas ${total} ${total==1?'producto':'productos'}. Sigue diciendo o pulsa el botón para terminar.`:'No te he entendido, repite por favor.'}};
-  rec.onend=()=>{if(want){try{rec.start();return}catch(e){}}want=false;setMic(false);if(total)$('hint').textContent=`Listo: ${total} ${total==1?'producto añadido':'productos añadidos'}.`;setTimeout(()=>{if(!listening)$('hint').textContent=baseHint},5000)};
-  rec.onerror=e=>{if(want&&(e.error==='no-speech'||e.error==='aborted'))return;want=false;setMic(false);$('hint').textContent=e.error==='not-allowed'?'Sin permiso de micrófono. Actívalo en los ajustes de Chrome o usa el micrófono del teclado.':e.error==='network'?'Para dictar hace falta internet. Usa el micrófono del teclado.':'No te he oído. Pulsa y prueba otra vez.'};
-  dict={start:()=>{want=true;total=0;rec.start();return Promise.resolve()},stop:()=>{want=false;rec.stop();return Promise.resolve()}};
+  r.onerror=e=>{if(e.error==='not-allowed'||e.error==='service-not-allowed'){want=false;setMic(false);$('hint').textContent='Sin permiso de micrófono. Actívalo en los ajustes de Chrome o usa el micrófono del teclado.'}else if(e.error==='network'){fails++;if(fails>3){want=false;setMic(false);$('hint').textContent='Para dictar hace falta internet. Usa el micrófono del teclado.'}}};
+  r.onend=()=>{if(want){setTimeout(listen,150);return}finish()};
+  return r;
+}
+function listen(){if(!want)return;try{rec=newRec();rec.start()}catch(e){fails++;if(fails>8){want=false;finish()}else setTimeout(listen,400)}}
+function finish(){setMic(false);if(total)$('hint').textContent=`Listo: ${total} ${total==1?'producto añadido':'productos añadidos'}.`;setTimeout(()=>{if(!listening)$('hint').textContent=baseHint},5000)}
+if(SR){
+  dict={start:()=>{want=true;total=0;fails=0;listen();return Promise.resolve()},stop:()=>{want=false;try{rec&&rec.stop()}catch(e){}setMic(false);return Promise.resolve()}};
 }
 if('serviceWorker' in navigator)navigator.serviceWorker.register('sw.js').catch(()=>{});
 }
